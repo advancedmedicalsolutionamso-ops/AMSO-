@@ -132,12 +132,27 @@ var API_URL="https://script.google.com/macros/s/AKfycbyvMtTCVQmZnjtHnKZEDHpdWmZz
   function set(v){window.__api=v;try{localStorage.setItem(KEY,v)}catch(e){}}
   function ask(){var v=prompt("الصق رابط تطبيق الويب من Apps Script (ينتهي بـ /exec)",get());if(v===null)return get();v=v.trim();
     if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(v)){alert("الرابط غير صحيح: يجب أن يبدأ بـ https://script.google.com وينتهي بـ /exec");return get()}set(v);return v}
+  var busy=0,box,txt,slow;
+  var SAVE=/^(add|import|update|delete|set|change|clear|save|withdraw)/;
+  function wait(msg){
+    if(!box){box=document.createElement("div");box.id="wait";box.setAttribute("role","status");
+      box.innerHTML='<style>#wait{position:fixed;inset:0;z-index:999;background:#0007;display:none;align-items:center;justify-content:center;padding:20px}#wait>div{background:#fff;border-radius:16px;padding:20px 26px;display:flex;align-items:center;gap:14px;font-weight:800;color:#0b3a7a;text-align:center;box-shadow:0 10px 30px #0004}#wait i{width:28px;height:28px;flex:none;border:4px solid #d5e3f5;border-top-color:#f28c1e;border-radius:50%;animation:wsp .8s linear infinite}@keyframes wsp{to{transform:rotate(360deg)}}@media print{#wait{display:none!important}}</style><div><i></i><span></span></div>';
+      document.body.appendChild(box);txt=box.querySelector("span")}
+    clearTimeout(slow);
+    if(msg){busy++;txt.textContent=msg;box.style.display="flex";if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}else busy=Math.max(0,busy-1);
+    if(!busy){box.style.display="none";return}
+    slow=setTimeout(function(){txt.textContent="ما زال العمل جاريًا، يرجى الانتظار..."},12000)
+  }
+  window.showWait=wait;
+  function waitText(fn){var a=document.getElementById("app");if(a&&a.style.display==="none")return"جاري التحقق...";
+    return /^delete|^clear/.test(fn)?"جاري الحذف، يرجى الانتظار...":SAVE.test(fn)?"جاري الحفظ، يرجى الانتظار...":"جاري التحميل، يرجى الانتظار..."}
   function run(fn,args,ok,bad){
     var url=get()||ask();if(!url){bad(new Error("لم يتم إدخال رابط الربط"));return}
+    wait(waitText(fn));
     fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn:fn,args:args})})
       .then(function(r){return r.json()})
-      .then(function(d){d.ok?ok(d.result):bad(new Error(d.error))},
-            function(){bad(new Error("تعذر الاتصال. تأكد من الإنترنت ورابط الربط. إذا كنت تحفظ بيانات، حدّث القائمة قبل إعادة المحاولة."))})
+      .then(function(d){wait();d.ok?ok(d.result):bad(new Error(d.error))},
+            function(){wait();bad(new Error("تعذر الاتصال. تأكد من الإنترنت ورابط الربط. إذا كنت تحفظ بيانات، حدّث القائمة قبل إعادة المحاولة."))})
   }
   var NAMES=["listCustomers", "getPayments", "addCustomer", "importCustomers", "updateCustomer", "deleteCustomer", "addPayment", "updatePayment", "deletePayment", "getSettings", "setRate", "changePassword", "exportData", "clearPayments", "clearAll", "listItems", "saveItem", "deleteItem", "withdrawItems", "listMovements", "listVouchers", "addVoucher", "deleteVoucher", "setVoucherNext"];
   function make(ok,bad){var o={withSuccessHandler:function(f){return make(f,bad)},withFailureHandler:function(f){return make(ok,f)}};
@@ -147,6 +162,13 @@ var API_URL="https://script.google.com/macros/s/AKfycbyvMtTCVQmZnjtHnKZEDHpdWmZz
   if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
 })();
 </script>
+<style>
+/* اللمس على الأزرار يفتحها مباشرة دون تحديد النص أو بحث جوجل */
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+button,.tile,#sug div,.sg div,tr[data-id]{cursor:pointer;touch-action:manipulation}
+.tile:active,button:active{transform:scale(.97)}
+</style>
 </head>
 <body>
 <div id="login">
@@ -165,7 +187,7 @@ var API_URL="https://script.google.com/macros/s/AKfycbyvMtTCVQmZnjtHnKZEDHpdWmZz
   <div class="top"><div class="in"><img data-logo alt="AMSO"><div class="clk"><b id="ck"></b><span id="cd"></span></div><button class="gear" id="bSet">⚙️ الضبط</button></div></div>
   <header class="hero"><h1>سجل الدين والأقساط</h1><p>شركة دقة الحل الطبي المتقدم</p><div class="rate">💵 سعر الصرف: <b id="rt">—</b></div></header>
   <div class="wrap">
-    <div class="tiles"><div class="tile" id="tStore"><i>🏬</i><span>المخزن<small>المواد والأسعار والكميات</small></span></div><div class="tile or" id="tVou"><i>🧾</i><span>سند قبض<small>إصدار وطباعة سند</small></span></div><div class="tile" id="tSum"><i>📊</i><span>ملخص الديون<small>اضغط ليُحسب الآن</small></span></div></div>
+    <div class="tiles"><div class="tile" id="tStore" role="button" tabindex="0"><i>🏬</i><span>المخزن<small>المواد والأسعار والكميات</small></span></div><div class="tile or" id="tVou" role="button" tabindex="0"><i>🧾</i><span>سند قبض<small>إصدار وطباعة سند</small></span></div><div class="tile" id="tSum" role="button" tabindex="0"><i>📊</i><span>ملخص الديون<small>اضغط ليُحسب الآن</small></span></div></div>
     <div class="card">
       <div class="sbox"><input id="q" placeholder="🔍 ابحث عن اسم الزبون... اكتب أول حرف" autocomplete="off"><div id="sug" style="display:none"></div></div>
       <div class="row">
@@ -232,10 +254,10 @@ $("tStore").onclick=storeModal;$("tVou").onclick=vouModal;
 function tot2(t){var s=money(t.IQD,"IQD");if(t.USD)s+=" + "+money(t.USD,"USD");return s}
 function invStats(){var b={IQD:0,USD:0},s={IQD:0,USD:0},q=0,nb=0;INV.forEach(function(x){b[x.currency]+=x.buyTotal||0;s[x.currency]+=x.total||0;q+=x.qty;if(!(x.buy>0))nb++});return{b:b,s:s,q:q,nb:nb,p:{IQD:s.IQD-b.IQD,USD:s.USD-b.USD}}}
 function storeModal(){loadInv(function(){
-  modal('<b>🏬 المخزن</b><div id="stt"></div><fieldset class="fs"><legend id="sfl">➕ مادة جديدة</legend><div class="g2"><div><label>اسم المادة</label><input id="sn" autocomplete="off"></div><div><label>العملة</label><select id="scy"><option value="IQD">دينار عراقي (د.ع)</option><option value="USD">دولار ($)</option></select></div><div><label>سعر الشراء (للوحدة)</label><input id="sb" type="number" step="any"></div><div><label>سعر البيع (للوحدة)</label><input id="sp" type="number" step="any"></div><div><label>العدد</label><input id="sq" type="number" step="any" value="1"></div></div><div class="mu" id="sm"></div><div class="row"><button class="btn p" id="ssv">حفظ المادة</button><button class="btn" id="scn" style="display:none">إلغاء التعديل</button></div></fieldset><div class="row"><button class="btn" id="swd">📤 سحب مواد من المخزن</button><button class="btn" id="smv">📋 حركة المخزن</button><button class="btn" id="spr">🖨 طباعة الجرد</button></div><input id="sf" placeholder="🔍 ابحث في المخزن"><div class="wr" id="stl" style="max-height:40vh;overflow:auto"></div><div class="row"><button class="btn" id="sxc">إغلاق</button></div>',"980px");
+  modal('<b>🏬 المخزن</b><div id="stt"></div><div style="display:flex;gap:8px"><input id="sf" placeholder="🔍 اسم المادة..." autocomplete="off" style="flex:1;min-width:0"><button class="btn p" id="sfb">بحث</button></div><div class="wr" id="stl" style="max-height:34vh;overflow:auto;flex:none"></div><fieldset class="fs"><legend id="sfl">➕ مادة جديدة</legend><div class="g2"><div><label>اسم المادة</label><input id="sn" autocomplete="off"></div><div><label>العملة</label><select id="scy"><option value="IQD">دينار عراقي (د.ع)</option><option value="USD">دولار ($)</option></select></div><div><label>سعر الشراء (للوحدة)</label><input id="sb" type="number" step="any"></div><div><label>سعر البيع (للوحدة)</label><input id="sp" type="number" step="any"></div><div><label>العدد</label><input id="sq" type="number" step="any" value="1"></div></div><div class="mu" id="sm"></div><div class="row"><button class="btn p" id="ssv">حفظ المادة</button><button class="btn" id="scn" style="display:none">إلغاء التعديل</button></div></fieldset><div class="row"><button class="btn" id="swd">📤 سحب مواد من المخزن</button><button class="btn" id="smv">📋 حركة المخزن</button><button class="btn" id="spr">🖨 طباعة الجرد</button></div><div class="row"><button class="btn" id="sxc">إغلاق</button></div>',"980px");
   $("sxc").onclick=closeM;$("swd").onclick=withdrawModal;$("smv").onclick=movModal;$("spr").onclick=printInv;
   function pv(){var q=+$("sq").value||0,b=(+$("sb").value||0)*q,t=(+$("sp").value||0)*q,c=$("scy").value;$("sm").textContent=(b||t)?"مجموع الشراء: "+money(b,c)+" · مجموع البيع: "+money(t,c)+" · الربح المتوقع: "+money(t-b,c):""}
-  $("sb").oninput=pv;$("sp").oninput=pv;$("sq").oninput=pv;$("scy").onchange=pv;$("sf").oninput=drawInv;
+  $("sb").oninput=pv;$("sp").oninput=pv;$("sq").oninput=pv;$("scy").onchange=pv;$("sf").oninput=drawInv;$("sfb").onclick=drawInv;$("sf").onkeydown=function(e){if(e.key=="Enter")drawInv()};
   function reset(){EDI=null;$("sn").value="";$("sb").value="";$("sp").value="";$("sq").value=1;$("sm").textContent="";$("sfl").textContent="➕ مادة جديدة";$("scn").style.display="none"}
   $("scn").onclick=reset;
   $("ssv").onclick=function(){var o={id:EDI||"",name:$("sn").value.trim(),currency:$("scy").value,buy:+$("sb").value,price:+$("sp").value,qty:+$("sq").value};
@@ -248,7 +270,7 @@ function storeModal(){loadInv(function(){
   drawInv()})}
 function drawInv(){var f=nrm($("sf").value),k=invStats();
   $("stt").innerHTML='<div class="stats s3"><div class="st"><span>قيمة المخزون بسعر الشراء</span><b>'+tot2(k.b)+'</b></div><div class="st"><span>قيمة المخزون بسعر البيع</span><b>'+tot2(k.s)+'</b></div><div class="st grn"><span>الربح المتوقع</span><b>'+tot2(k.p)+'</b></div></div><div class="mu">'+INV.length+' مادة · إجمالي العدد المتوفر: '+k.q+(k.b.USD?' · مجموع الشراء بالدينار ≈ '+irq(k.b.IQD+k.b.USD*RATE):'')+(k.nb?' · <span style="color:var(--rd)">⚠ '+k.nb+' مادة بدون سعر شراء</span>':'')+'</div>';
-  var rows=INV.filter(function(x){return!f||nrm(x.name).indexOf(f)>=0});
+  var rows=INV.filter(function(x){return!f||nrm(x.name).indexOf(f)>=0}).sort(function(a,b){return f?(nrm(a.name).indexOf(f)==0?0:1)-(nrm(b.name).indexOf(f)==0?0:1):0});
   $("stl").innerHTML='<table><tr><th>المادة</th><th>سعر الشراء</th><th>سعر البيع</th><th>العدد</th><th>مجموع الشراء</th><th>مجموع البيع</th><th></th></tr>'+(rows.map(function(x){return'<tr><td style="text-align:right">'+esc(x.name)+'</td><td>'+(x.buy>0?money(x.buy,x.currency):'<span class="mu">—</span>')+'</td><td>'+money(x.price,x.currency)+'</td><td'+(x.qty<=0?' style="color:var(--rd);font-weight:800"':'')+'>'+x.qty+'</td><td>'+money(x.buyTotal,x.currency)+'</td><td>'+money(x.total,x.currency)+'</td><td style="white-space:nowrap"><button class="btn" data-ei="'+x.id+'" style="padding:4px 8px">✏️</button> <button class="btn" data-di="'+x.id+'" style="padding:4px 8px;color:var(--rd)">🗑</button></td></tr>'}).join("")||'<tr><td colspan="7" class="mu">لا توجد مواد</td></tr>')+'</table>'}
 /* سحب مباشر من المخزن */
 function withdrawModal(){loadInv(function(){
@@ -298,7 +320,9 @@ function initPicker(){PL=[];var inp=$("nis"),sg=$("nsg");
   function cv(v,f,t){return f==t?v:(t=="IQD"?Math.round(v*RATE):Math.round(v/RATE*100)/100)}
   $("ncy").onchange=function(){var nc=cy();PL.forEach(function(l){l.price=l.ed?cv(l.price,pc,nc):conv(l.base)});pc=nc;draw()}}
 /* ===== سند القبض ===== */
-function vno(n){return("000000"+n).slice(-6)}
+function vno(n){return String(n)}
+function dg(s){return String(s==null?"":s).replace(/[\u0660-\u0669]/g,function(d){return d.charCodeAt(0)-1632}).replace(/[\u06F0-\u06F9]/g,function(d){return d.charCodeAt(0)-1776})}
+var REM_RE=/\s*(— )?المبلغ المتبقي \([^)]*\) (دينار|دولار) لا غير/g,VQALL=false;
 function numAr(n){n=Math.floor(Math.abs(n));if(!n)return"صفر";
   var O=["","واحد","اثنان","ثلاثة","أربعة","خمسة","ستة","سبعة","ثمانية","تسعة","عشرة","أحد عشر","اثنا عشر","ثلاثة عشر","أربعة عشر","خمسة عشر","ستة عشر","سبعة عشر","ثمانية عشر","تسعة عشر"],T=["","","عشرون","ثلاثون","أربعون","خمسون","ستون","سبعون","ثمانون","تسعون"],H=["","مائة","مائتان","ثلاثمائة","أربعمائة","خمسمائة","ستمائة","سبعمائة","ثمانمائة","تسعمائة"],G=[["",""],["ألف","ألفان","آلاف"],["مليون","مليونان","ملايين"],["مليار","ملياران","مليارات"]];
   function b(x){var p=[],h=Math.floor(x/100),r=x%100;if(h)p.push(H[h]);if(r){if(r<20)p.push(O[r]);else{var u=r%10;p.push(u?O[u]+" و"+T[Math.floor(r/10)]:T[Math.floor(r/10)])}}return p.join(" و")}
@@ -313,41 +337,51 @@ function voucherHtml(v){var dt=(v.date||"").split("-"),ds=dt.length==3?dt[0]+" /
   f("استلمت من السيد:",esc(v.from))+f("مبلغ وقدره:",money(v.amount,v.currency)+(v.words?" — "+esc(v.words):""))+f("وذلك عن:",esc(v.about))+f("الملاحظات:",esc(v.note))+
   '<div class="vsg"><b>التوقيع</b></div><div class="vn">ملاحظة: يعتبر هذا الوصل وثيقة قانونية ويجب أن يكون مختومًا بختم المكتب. <em>الخطأ والسهو مرجوع للطرفين</em></div></div>'}
 function printVoucher(v){doPrint(voucherHtml(v),"A5 landscape")}
-function drawVL(){$("vn").textContent=vno(VN);var f=nrm($("vq").value);
-  var rows=VL.filter(function(v){return!f||nrm(v.from+" "+vno(v.no)+" "+v.about).indexOf(f)>=0});
-  $("vl").innerHTML='<table><tr><th>الرقم</th><th>التاريخ</th><th>من</th><th>المبلغ</th><th>وذلك عن</th><th></th></tr>'+(rows.map(function(v){return'<tr><td>'+vno(v.no)+'</td><td>'+esc(v.date)+'</td><td style="text-align:right">'+esc(v.from)+(v.cid?' <span class="mu" title="نُزّل من حساب الزبون">✔ من الحساب</span>':'')+'</td><td>'+money(v.amount,v.currency)+'</td><td>'+esc(v.about)+'</td><td style="white-space:nowrap"><button class="btn" data-vp="'+v.no+'" style="padding:4px 8px">🖨</button> <button class="btn" data-vd="'+v.no+'" style="padding:4px 8px;color:var(--rd)">🗑</button></td></tr>'}).join("")||'<tr><td colspan="6" class="mu">لا توجد سندات بعد</td></tr>')+'</table>'}
+function drawVL(){var f=nrm(dg($("vq").value)),box=$("vl");
+  if(!f&&!VQALL){box.style.display="none";return}box.style.display="";
+  var a=[],b=[];VL.forEach(function(v){var n=nrm(v.from),no=String(v.no);if(!f||n.indexOf(f)==0||no.indexOf(f)==0)a.push(v);else if(nrm(v.from+" "+v.about).indexOf(f)>=0)b.push(v)});
+  var rows=a.concat(b);
+  $("vl").innerHTML='<table><tr><th>الرقم</th><th>التاريخ</th><th>من</th><th>المبلغ</th><th>وذلك عن</th><th></th></tr>'+(rows.map(function(v){return'<tr><td>'+vno(v.no)+'</td><td>'+esc(v.date)+'</td><td style="text-align:right">'+esc(v.from)+(v.cid?' <span class="mu" title="نُزّل من حساب الزبون">✔ من الحساب</span>':'')+'</td><td>'+money(v.amount,v.currency)+'</td><td>'+esc(v.about)+'</td><td style="white-space:nowrap"><button class="btn" data-vp="'+v.no+'" style="padding:4px 8px">🖨</button> <button class="btn" data-vd="'+v.no+'" style="padding:4px 8px;color:var(--rd)">🗑</button></td></tr>'}).join("")||'<tr><td colspan="6" class="mu">لا توجد سندات مطابقة</td></tr>')+'</table>'}
 function vouModal(){loadInv(function(){call("listVouchers",function(j){var d=JSON.parse(j);VL=d.list;VN=d.next;
   var names=C.map(function(c){return'<option value="'+esc(c.name)+'">'}).join(""),its=INV.map(function(x){return'<option value="'+esc(x.name)+'">'}).join(""),VM=null,VIT=[];
-  modal('<b>🧾 سند قبض</b><div class="mu">رقم السند القادم: <b id="vn"></b></div><fieldset class="fs"><legend>سند جديد</legend><label>التاريخ</label><input id="vd" type="date" value="'+fd(today())+'"><label>استلمت من السيد</label><input id="vf" list="vcl" autocomplete="off"><datalist id="vcl">'+names+'</datalist><div class="mu" id="vci"></div><label id="vcw" style="display:none;align-items:center;gap:8px;font-weight:700;color:var(--p)"><input id="vap" type="checkbox" checked style="width:auto;margin:0"> تنزيل مبلغ السند من حساب هذا الزبون</label><div class="g2"><div><label>المبلغ</label><input id="va" type="number" step="any"></div><div><label>العملة</label><select id="vcy"><option value="IQD">دينار عراقي (د.ع)</option><option value="USD">دولار ($)</option></select></div></div><div class="mu" id="vw"></div><label>وذلك عن</label><input id="vo" autocomplete="off"><label>الملاحظات</label><input id="vt" autocomplete="off"><fieldset class="fs"><legend>📦 مواد مسحوبة من المخزن (اختياري)</legend><div class="mu">إن كان السند عن بيع جهاز أو مادة، اخترها هنا فيُنقص عددها من المخزن عند الحفظ.</div><div class="g2"><div><input id="vis" list="vil" placeholder="اسم المادة" autocomplete="off"><datalist id="vil">'+its+'</datalist></div><div><input id="viq" type="number" step="any" value="1" placeholder="العدد"></div></div><div class="row"><button class="btn" id="via">➕ إضافة المادة</button></div><div id="vln"></div></fieldset><div class="row"><button class="btn g" id="vsv">💾 حفظ وطباعة السند</button></div></fieldset><input id="vq" placeholder="🔍 ابحث في السندات السابقة (الاسم أو الرقم)"><div class="wr" id="vl" style="max-height:32vh;overflow:auto"></div><div class="row"><button class="btn" id="vcx">إغلاق</button></div>',"700px");
+  modal('<b>🧾 سند قبض</b><div style="display:flex;gap:8px"><input id="vq" placeholder="🔍 ابحث في السندات (الاسم أو رقم السند)" autocomplete="off" style="flex:1;min-width:0"><button class="btn p" id="vqb">بحث</button></div><div class="wr" id="vl" style="display:none;max-height:36vh;overflow:auto;flex:none"></div><fieldset class="fs"><legend>سند جديد</legend><label>رقم السند (No.)</label><input id="vnum" type="text" inputmode="numeric" autocomplete="off" placeholder="اكتب رقم الوصل من الدفتر" dir="ltr"><label>التاريخ</label><input id="vd" type="date" value="'+fd(today())+'"><label>استلمت من السيد</label><input id="vf" list="vcl" autocomplete="off"><datalist id="vcl">'+names+'</datalist><div class="mu" id="vci"></div><label id="vcw" style="display:none;align-items:center;gap:8px;font-weight:700;color:var(--p)"><input id="vap" type="checkbox" checked style="width:auto;margin:0"> تنزيل مبلغ السند من حساب هذا الزبون</label><div class="g2"><div><label>المبلغ</label><input id="va" type="number" step="any"></div><div><label>العملة</label><select id="vcy"><option value="IQD">دينار عراقي (د.ع)</option><option value="USD">دولار ($)</option></select></div></div><div class="mu" id="vw"></div><label>وذلك عن</label><input id="vo" autocomplete="off"><label>الملاحظات</label><input id="vt" autocomplete="off"><fieldset class="fs"><legend>📦 مواد مسحوبة من المخزن (اختياري)</legend><div class="mu">إن كان السند عن بيع جهاز أو مادة، اخترها هنا فيُنقص عددها من المخزن عند الحفظ.</div><div class="g2"><div><input id="vis" list="vil" placeholder="اسم المادة" autocomplete="off"><datalist id="vil">'+its+'</datalist></div><div><input id="viq" type="number" step="any" value="1" placeholder="العدد"></div></div><div class="row"><button class="btn" id="via">➕ إضافة المادة</button></div><div id="vln"></div></fieldset><div class="row"><button class="btn g" id="vsv">💾 حفظ وطباعة السند</button></div></fieldset><div class="row"><button class="btn" id="vcx">إغلاق</button></div>',"700px");
   $("vcx").onclick=closeM;
-  function words(){var a=+$("va").value;$("vw").textContent=a>0?vWords(a,$("vcy").value):""}
-  function match(){var v=nrm($("vf").value),m=v?C.filter(function(c){return nrm(c.name)==v}):[];VM=null;$("vcw").style.display="none";
+  function words(){var a=+$("va").value;$("vw").textContent=a>0?vWords(a,$("vcy").value):"";remNote()}
+   function remNote(){var a=+$("va").value,vcy=$("vcy").value,t=$("vt").value.replace(REM_RE,"").replace(/^\s*— /,"").trim();
+     if(VM&&$("vap").checked&&a>0){var rem=calc(VM).rem,amc=VM.currency==vcy?a:(vcy=="USD"?Math.round(a*RATE):Math.round(a/RATE*100)/100);
+       if(amc<=rem+0.0001){var x="المبلغ المتبقي ("+Math.max(0,Math.round((rem-amc)*100)/100).toLocaleString("en-US")+") "+(VM.currency=="USD"?"دولار":"دينار")+" لا غير";t=t?t+" — "+x:x}}
+     $("vt").value=t}
+  function match(){matchCust();remNote()}
+   function matchCust(){var v=nrm($("vf").value),m=v?C.filter(function(c){return nrm(c.name)==v}):[];VM=null;$("vcw").style.display="none";
     if(!v||!m.length){$("vci").textContent="";return}
     if(m.length>1){$("vci").innerHTML='<span style="color:var(--rd)">⚠ يوجد أكثر من زبون بهذا الاسم — لن يُنزَّل المبلغ تلقائيًا</span>';return}
     var r=calc(m[0]);
     if(r.rem<=0){$("vci").innerHTML='✔ زبون موجود — لا يوجد دين متبقٍ عليه (مسدَّد بالكامل)';return}
     VM=m[0];$("vci").innerHTML='✔ زبون موجود — المتبقي عليه: <b>'+money(r.rem,VM.currency)+'</b>';$("vcw").style.display="flex"}
-  $("va").oninput=words;$("vcy").onchange=words;$("vf").oninput=match;
+  $("va").oninput=words;$("vcy").onchange=words;$("vf").oninput=match;$("vap").onchange=remNote;
   $("vf").onchange=function(){var c=C.filter(function(x){return x.name==$("vf").value})[0];if(c){$("vcy").value=c.currency;words()}match()};
   function drawVIT(){$("vln").innerHTML=VIT.length?VIT.map(function(l,i){return'<div class="ln" style="grid-template-columns:1fr 90px auto"><b class="nm">'+esc(l.it.name)+'</b><input data-i="'+i+'" type="number" step="any" value="'+l.qty+'"><button class="btn" data-x="'+i+'" style="padding:4px 9px;color:var(--rd)">✕</button></div>'}).join(""):""}
   $("via").onclick=function(){var v=nrm($("vis").value),x=v?INV.filter(function(i){return nrm(i.name)==v})[0]:null,q=+$("viq").value;if(!x){alert("اختر مادة موجودة في المخزن");return}if(!(q>0)){alert("أدخل العدد");return}VIT.push({it:x,qty:q});$("vis").value="";$("viq").value=1;drawVIT()};
   $("vln").oninput=function(e){var t=e.target,i=+t.dataset.i;if(!isNaN(i)&&VIT[i])VIT[i].qty=+t.value||0};
   $("vln").onclick=function(e){var b=e.target.closest("[data-x]");if(!b)return;VIT.splice(+b.dataset.x,1);drawVIT()};
   function convP(x,c){return x.currency==c?x.price:(c=="IQD"?Math.round(x.price*RATE):Math.round(x.price/RATE*100)/100)}
-  $("vsv").onclick=function(){var a=+$("va").value,nm=$("vf").value.trim(),vcy=$("vcy").value;if(!nm){alert("اكتب اسم الشخص");return}if(!(a>0)){alert("أدخل مبلغًا صحيحًا");return}
+  $("vsv").onclick=function(){var a=+$("va").value,nm=$("vf").value.trim(),vcy=$("vcy").value,num=dg($("vnum").value).trim();
+     if(!/^\d{1,12}$/.test(num)||!+num){alert("اكتب رقم السند (No.) بالأرقام");return}
+     if(VL.some(function(v){return v.no==+num})){alert("رقم السند "+(+num)+" محفوظ مسبقًا");return}
+     if(!nm){alert("اكتب اسم الشخص");return}if(!(a>0)){alert("أدخل مبلغًا صحيحًا");return}
     var apply=!!(VM&&$("vap").checked&&calc(VM).rem>0);
     if(apply){var rem=calc(VM).rem,amc=VM.currency==vcy?a:(vcy=="USD"?Math.round(a*RATE):Math.round(a/RATE*100)/100);
       if(amc>rem+0.0001){alert("مبلغ السند ("+money(amc,VM.currency)+") أكبر من المتبقي على الزبون ("+money(rem,VM.currency)+").\nصحّح المبلغ أو ألغِ خيار التنزيل من الحساب.");return}}
     var items=VIT.filter(function(l){return l.qty>0}),tot={};items.forEach(function(l){tot[l.it.id]=(tot[l.it.id]||0)+l.qty});
     var bad=Object.keys(tot).map(function(k){return INV.filter(function(i){return i.id==k})[0]}).filter(function(x){return x&&tot[x.id]>x.qty});
     if(bad.length&&!confirm("الكمية أكبر من المتوفر في المخزن للمواد: "+bad.map(function(x){return x.name+" (المتوفر "+x.qty+")"}).join("، ")+"\nهل تريد المتابعة؟ سيصبح رصيدها صفرًا."))return;
-    var o={date:$("vd").value,from:nm,amount:a,currency:vcy,words:vWords(a,vcy),about:$("vo").value,note:$("vt").value,cid:apply?VM.id:"",items:items.map(function(l){return{id:l.it.id,qty:l.qty,price:convP(l.it,vcy)}})},b=this;b.disabled=true;
-    google.script.run.withFailureHandler(function(e){b.disabled=false;var m=String((e&&e.message)||e);alert(m.indexOf("over")>=0?"مبلغ السند أكبر من المتبقي على الزبون — لم يُحفظ السند":"تعذر الحفظ: "+m)}).withSuccessHandler(function(j){b.disabled=false;var v=JSON.parse(j);VL.unshift(v);VN=v.no+1;["vf","va","vo","vt"].forEach(function(k){$(k).value=""});$("vw").textContent="";VIT=[];drawVIT();loadInv(function(){},true);match();drawVL();
+    var o={no:+num,date:$("vd").value,from:nm,amount:a,currency:vcy,words:vWords(a,vcy),about:$("vo").value,note:$("vt").value,cid:apply?VM.id:"",items:items.map(function(l){return{id:l.it.id,qty:l.qty,price:convP(l.it,vcy)}})},b=this;b.disabled=true;
+    google.script.run.withFailureHandler(function(e){b.disabled=false;var m=String((e&&e.message)||e);alert(m.indexOf("dupno")>=0?"رقم السند محفوظ مسبقًا — لم يُحفظ":m.indexOf("over")>=0?"مبلغ السند أكبر من المتبقي على الزبون — لم يُحفظ السند":"تعذر الحفظ: "+m)}).withSuccessHandler(function(j){b.disabled=false;var v=JSON.parse(j);VL.unshift(v);if(v.no!=o.no)alert("تنبيه: ملف Code.gs في جوجل لم يُحدَّث بعد، فأُعطي السند رقمًا تلقائيًا. حدّثه وانشر إصدارًا جديدًا.");["vnum","vf","va","vo","vt"].forEach(function(k){$(k).value=""});$("vw").textContent="";VIT=[];drawVIT();loadInv(function(){},true);match();drawVL();
       if(v.applied){$("vci").innerHTML='<span style="color:var(--gn)">✔ تم تنزيل '+money(v.applied.amount,v.applied.currency)+' من حساب '+esc(v.from)+' — المتبقي: '+money(v.applied.after,v.applied.currency)+'</span>';reload(function(){if(cur&&cur.id==v.cid)pick(cur)})}
       printVoucher(v)}).addVoucher(pw,JSON.stringify(o))};
-  $("vq").oninput=drawVL;
+  $("vq").oninput=function(){VQALL=false;drawVL()};$("vqb").onclick=function(){VQALL=true;drawVL()};$("vq").onkeydown=function(e){if(e.key=="Enter"){VQALL=true;drawVL()}};
   $("vl").onclick=function(e){var b=e.target.closest("button");if(!b)return;var n=b.dataset.vp||b.dataset.vd,v=VL.filter(function(x){return x.no==n})[0];if(!v)return;
-    if(b.dataset.vp)printVoucher(v);else if(confirm("حذف السند رقم "+vno(v.no)+"؟\nلن يُعاد استخدام رقمه."+(v.cid?"\nسيُحذف أيضًا القسط الذي نُزّل من حساب الزبون ويُعاد حساب رصيده.":"")+"\nلا يمكن التراجع."))call("deleteVoucher",v.no,function(r){var x={};try{x=JSON.parse(r)}catch(_){}VL=VL.filter(function(y){return y.no!=v.no});drawVL();if(x.reversed)reload(function(){if(cur)pick(cur)})})};
+    if(b.dataset.vp)printVoucher(v);else if(confirm("حذف السند رقم "+vno(v.no)+"؟"+(v.cid?"\nسيُحذف أيضًا القسط الذي نُزّل من حساب الزبون ويُعاد حساب رصيده.":"")+"\nلا يمكن التراجع."))call("deleteVoucher",v.no,function(r){var x={};try{x=JSON.parse(r)}catch(_){}VL=VL.filter(function(y){return y.no!=v.no});drawVL();if(x.reversed)reload(function(){if(cur)pick(cur)})})};
   drawVL()})})}
 /* ===== الضبط ===== */
 $("bSet").onclick=setModal;
@@ -355,14 +389,12 @@ function setModal(){call("getSettings",function(j){applySet(JSON.parse(j));
   modal('<b>⚙️ الضبط</b>'+
   '<fieldset class="fs"><legend>💵 سعر صرف الدولار</legend><label>كم دينارًا عراقيًا يساوي دولارًا واحدًا؟</label><input id="sr" type="number" step="any" value="'+RATE+'"><div class="mu">يُستخدم لعرض ما يعادل ديون الدولار بالدينار ولحساب المجموع الكلي. لا يغيّر مبالغ الزبائن المسجلة.</div><div class="row"><button class="btn p" id="srs">حفظ السعر</button></div></fieldset>'+
   '<fieldset class="fs"><legend>🗂 السجلات</legend><div class="mu">'+C.length+' زبون · '+NP+' قسط مسدد</div><div class="row"><button class="btn p" id="sl">👥 عرض وإدارة الأشخاص</button><button class="btn" id="sx">📤 نسخة احتياطية (Excel)</button><button class="btn" id="si">📥 استيراد من Excel</button></div></fieldset>'+
-  '<fieldset class="fs"><legend>🧾 ترقيم سندات القبض</legend><label>رقم السند التالي</label><input id="vnx" type="number" min="1" value="'+VNX+'"><div class="mu">اكتب الرقم الذي يلي آخر وصل في دفترك المطبوع. لا يمكن أن يكون أقل من آخر سند محفوظ هنا.</div><div class="row"><button class="btn p" id="vns">حفظ الرقم</button></div></fieldset>'+
   '<fieldset class="fs"><legend>🔑 تغيير الرقم السري</legend><label>الرقم السري الحالي</label><input id="p0" type="password" autocomplete="off"><label>الرقم السري الجديد (4 أحرف أو أرقام على الأقل)</label><input id="p1" type="password" autocomplete="off"><label>تأكيد الرقم السري الجديد</label><input id="p2" type="password" autocomplete="off"><div class="row"><button class="btn p" id="pws">تغيير الرقم السري</button></div></fieldset>'+
   '<fieldset class="fs dz"><legend>⚠️ حذف السجلات</legend><div class="mu">الحذف نهائي ولا يمكن التراجع عنه. صدّر نسخة احتياطية قبل أن تحذف.</div><label>للتأكيد اكتب كلمة: حذف</label><input id="dz" autocomplete="off"><div class="row"><button class="btn" id="dp" style="color:var(--rd)">🧹 حذف كل الأقساط المسددة</button><button class="btn" id="da" style="color:var(--rd)">🗑 حذف كل السجلات</button></div></fieldset>'+
   '<div class="row"><button class="btn" id="sc">إغلاق</button></div>',"560px");
   $("sc").onclick=closeM;
   $("srs").onclick=function(){var v=+$("sr").value;if(!(v>0)){alert("أدخل سعر صرف صحيحًا");return}var b=this;b.disabled=true;
     call("setRate",v,function(){b.disabled=false;applySet({rate:v,payments:NP});b.textContent="✔ تم الحفظ";setTimeout(function(){b.textContent="حفظ السعر"},1500);show()})};
-  $("vns").onclick=function(){var v=Math.floor(+$("vnx").value);if(!(v>=1)){alert("أدخل رقمًا صحيحًا");return}call("setVoucherNext",v,function(){alert("تم حفظ رقم السند التالي")})};
   $("sl").onclick=function(){closeM();$("bList").click()};
   $("si").onclick=function(){closeM();$("bImp").click()};
   $("sx").onclick=function(){if(typeof XLSX=="undefined"){alert("تعذر تحميل مكتبة Excel");return}
@@ -438,7 +470,7 @@ function receiptHtml(rc){CY=cur.currency;var c=cur,r=calc(Object.assign({},c,{pa
   (rc.after>0&&r.next?'<div style="font-size:14px">موعد القسط التالي: <b>'+fd(r.next)+'</b></div>':'<div style="font-size:14px"><b>تم تسديد الدين بالكامل</b></div>')+
   '<div class="sig"><div>توقيع المستلم: ..................</div><div>توقيع الزبون: ..................</div></div>'}
 function receipt(rc,preview){var h=receiptHtml(rc);
-  if(preview){modal('<div class="doc" style="border:1px solid var(--bd);border-radius:12px;padding:12px">'+h+'</div><div class="row"><button class="btn p" id="rp">🖨 طباعة الوصل</button><button class="btn" id="rc">إغلاق</button></div>');$("rc").onclick=closeM;$("rp").onclick=function(){doPrint(h)}}}
+  if(preview){modal('<div class="doc" style="border:1px solid var(--bd);border-radius:12px;padding:12px">'+h+'</div><div class="row"><button class="btn p" id="rp">🖨 طباعة الوصل</button><button class="btn g" id="rr">📄 إظهار وطباعة التقرير</button><button class="btn" id="rc">إغلاق</button></div>');$("rc").onclick=closeM;$("rp").onclick=function(){doPrint(h)};$("rr").onclick=printAll}}
 function doPrint(h,pg){$("print").innerHTML=h;var st=document.createElement("style");st.textContent="@page{size:"+(pg||"A4")+";margin:"+(pg?"6mm":"10mm")+"}";document.head.appendChild(st);window.print();setTimeout(function(){st.remove()},2000)}
 function printAll(){CY=cur.currency;var c=cur,r=calc(c),h='<div class="dh"><img src="'+LOGO+'"><h1>'+CO+'</h1><h2>كشف الأقساط المسددة</h2></div><div class="kv"><div>اسم الزبون: <b>'+esc(c.name)+'</b></div><div>تاريخ الطباعة: <b>'+fd(today())+'</b></div><div>العنوان: <b>'+esc(c.address)+'</b></div><div>الهاتف: <b>'+esc(c.phone)+'</b></div>'+(c.sales?'<div style="grid-column:1/3">البائع: <b>'+esc(c.sales)+'</b></div>':'')+(c.equip?'<div style="grid-column:1/3">تفاصيل التجهيز: <b>'+esc(c.equip)+'</b></div>':'')+(c.deposit>0?'<div>العربون: <b>'+money(c.deposit)+'</b></div>':'')+(c.firstPay>0?'<div>الدفعة الأولى: <b>'+money(c.firstPay)+'</b>'+(c.firstDate?' ('+esc(c.firstDate)+')':'')+'</div>':'')+'<div>المبلغ الكلي: <b>'+money(c.total)+'</b></div><div>مبلغ القسط: <b>'+money(c.inst)+'</b></div><div>المسدد: <b>'+money(r.paid)+'</b></div><div>المتبقي: <b>'+money(r.rem)+'</b></div><div>الأقساط المسددة: <b>'+r.k+' من '+r.tot+'</b></div></div><table><tr><th>#</th><th>التاريخ</th><th>المبلغ</th><th>قبل</th><th>بعد</th></tr>';
   h+=preRows(c);
@@ -495,21 +527,36 @@ $("bRef").onclick=function(){reload(function(){if(cur)pick(cur);else show()})};
 /* ===== استيراد Excel ===== */
 var F=[["name","الاسم",/اسم|name/i],["sales","المبيعات (اسم البائع)",/مبيعات|مبيع|بائع|sales/i],["phone","الهاتف",/هاتف|موبايل|phone|mobile/i],["address","العنوان",/عنوان|address|منطقة|سكن/i],["equip","تفاصيل التجهيز",/تجهيز|equip/i],["details","التفاصيل",/^(?!.*تجهيز).*(تفاصيل|ملاحظ|details|note)/i],["currency","العملة",/عملة|currency/i],["total","المبلغ الكلي",/دين|مجموع|اجمالي|إجمالي|total|كلي/i],["deposit","العربون",/عربون|deposit/i],["firstPay","الدفعة الأولى",/^(?!.*تاريخ).*(دفعة\s*(ال)?[اأإ]ولى|first)/i],["firstDate","تاريخ الدفعة الأولى",/تاريخ.*(دفعة|first)|first.*date/i],["paidBefore","المسدد سابقًا",/مسدد|مدفوع|paid/i],["inst","مبلغ القسط",/^(?!.*تاريخ).*(قسط|installment)/i],["start","تاريخ أول قسط",/^(?!.*(دفعة|عربون)).*(تاريخ|date|موعد)/i],["period","كل كم شهر",/شهر|period/i]];
 var XR=[],XH=[];
-$("bImp").onclick=function(){modal('<b>📥 استيراد الزبائن من Excel</b><div class="mu">اختر الملف، ثم طابق الأعمدة. الأسماء الموجودة مسبقًا لا تتكرر.</div><input id="xf" type="file" accept=".xlsx,.xls,.csv"><div id="xm"></div><div class="row"><button class="btn" id="xc">إغلاق</button></div>');
-  $("xc").onclick=closeM;
+$("bImp").onclick=function(){modal('<b>📥 استيراد الزبائن من Excel</b><div class="mu">اختر الملف، ثم طابق الأعمدة. الأسماء الموجودة مسبقًا لا تتكرر.</div><button class="btn g" id="xt">⬇️ تنزيل نموذج Excel</button><input id="xf" type="file" accept=".xlsx,.xls,.csv"><div id="xm"></div><div class="row"><button class="btn" id="xc">إغلاق</button></div>');
+  $("xc").onclick=closeM;$("xt").onclick=xTemplate;
   $("xf").onchange=function(){var f=this.files[0];if(!f)return;if(typeof XLSX=="undefined"){alert("تعذر تحميل مكتبة Excel");return}
     var rd=new FileReader();rd.onload=function(e){var wb=XLSX.read(new Uint8Array(e.target.result),{type:"array",cellDates:true}),ws=wb.Sheets[wb.SheetNames[0]],a=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:""});
       var hi=0;for(var i=0;i<Math.min(6,a.length);i++){if(a[i].filter(function(x){return x!==""}).length>=2){hi=i;break}}
       XH=a[hi].map(String);XR=a.slice(hi+1).filter(function(r){return r.some(function(x){return x!==""})});
-      var h='<div class="mu">'+XR.length+' صف في الورقة «'+esc(wb.SheetNames[0])+'»</div>';
-      F.forEach(function(f){var g=-1;XH.forEach(function(x,i){if(g<0&&f[2].test(x))g=i});
+      XP=readOld(wb);
+      var h='<div class="mu">'+XR.length+' صف في الورقة «'+esc(wb.SheetNames[0])+'»</div>'+(XP.length?'<div class="mu">'+XP.length+' قسط قديم في ورقة «'+OLD+'»</div>':'');
+      F.forEach(function(f){var g=XH.map(function(x){return x.trim()}).indexOf(f[1]);XH.forEach(function(x,i){if(g<0&&f[2].test(x))g=i});
         h+='<label>'+f[1]+'</label><select data-f="'+f[0]+'"><option value="-1">— بدون —</option>'+XH.map(function(x,i){return'<option value="'+i+'"'+(i==g?" selected":"")+'>'+esc(x||"عمود "+(i+1))+'</option>'}).join("")+'</select>'});
       h+='<button class="btn p" id="xg">استيراد</button>';$("xm").innerHTML=h;
       $("xg").onclick=function(){var m={};document.querySelectorAll("[data-f]").forEach(function(s){m[s.dataset.f]=+s.value});if(m.name<0||m.total<0){alert("حدد عمود الاسم وعمود المبلغ الكلي");return}
-        var out=XR.map(function(r){var o={};for(var k in m)o[k]=m[k]>=0?r[m[k]]:"";o.start=xd(o.start);o.firstDate=xd(o.firstDate);o.currency=/دولار|usd|\$/i.test(String(o.currency||""))?"USD":"IQD";return o});
-        this.disabled=true;call("importCustomers",JSON.stringify(out),function(j){var d=JSON.parse(j);alert("تمت إضافة "+d.added+" زبون"+(d.skipped?" وتجاهل "+d.skipped+" (مكرر أو بدون اسم)":""));closeM();reload(show)})}};
+        var out=XR.map(function(r){var o={};for(var k in m)o[k]=m[k]>=0?r[m[k]]:"";["total","deposit","firstPay","paidBefore","inst","period"].forEach(function(k){o[k]=dg(o[k])});o.start=xd(o.start);o.firstDate=xd(o.firstDate);o.currency=/دولار|usd|\$/i.test(String(o.currency||""))?"USD":"IQD";return o});
+        this.disabled=true;call("importCustomers",JSON.stringify(out),JSON.stringify(XP),function(j){var d=JSON.parse(j);
+          var msg="تمت إضافة "+d.added+" زبون و "+(d.pays||0)+" قسط قديم"+(d.skipped?"\nتم تجاهل "+d.skipped+" (مكرر أو بدون اسم)":"")+((d.errors||[]).length?"\n\nلم تُستورد:\n"+d.errors.slice(0,15).join("\n")+(d.errors.length>15?"\n... و "+(d.errors.length-15)+" غيرها":""):"");
+          if(XP.length&&d.pays===undefined)msg+="\n\nتنبيه: لم تُحفظ الأقساط القديمة لأن Code.gs في جوجل لم يُحدَّث.";
+          alert(msg);closeM();reload(show)})}};
     rd.readAsArrayBuffer(f)}};
-function xd(v){if(v instanceof Date)return fd(new Date(v.getTime()+60000));var s=String(v||"").trim(),m=/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/.exec(s);if(m)return m[3]+"-"+("0"+m[2]).slice(-2)+"-"+("0"+m[1]).slice(-2);return/^\d{4}-\d{2}-\d{2}$/.test(s)?s:""}
+var OLD="الأقساط القديمة",XP=[];
+function readOld(wb){var ws=wb.Sheets[OLD];if(!ws)return[];
+  return XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:""}).slice(1).filter(function(r){return r.slice(0,3).some(function(x){return String(x).trim()!==""})})
+    .map(function(r){return{name:String(r[0]).trim(),date:xd(r[1]),amount:+dg(r[2]).replace(/,/g,"")||0,note:String(r[3]||"")}})}
+function xTemplate(){if(typeof XLSX=="undefined"){alert("تعذر تحميل مكتبة Excel");return}
+  var wb=XLSX.utils.book_new();
+  function add(n,rows,w){var ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=w.map(function(x){return{wch:x}});XLSX.utils.book_append_sheet(wb,ws,n)}
+  add("الزبائن",[F.map(function(f){return f[1]})],F.map(function(){return 22}));
+  add(OLD,[["اسم الزبون","تاريخ القسط","المبلغ","ملاحظة"]],[30,18,18,30]);
+  add("تعليمات",[["1) ورقة الزبائن: سطر واحد لكل زبون. الاسم والمبلغ الكلي مطلوبان."],["2) ورقة الأقساط القديمة: سطر لكل قسط مدفوع، بنفس اسم الزبون تمامًا."],["3) اكتب التاريخ بهذا الشكل: 2025-03-15 أو 15/3/2025"],["4) لا تكرر الأقساط القديمة في خانة المسدد سابقًا، حتى لا تُحسب مرتين."],["5) العملة: دينار أو دولار."]],[80]);
+  wb.Workbook={Views:[{RTL:true}]};XLSX.writeFile(wb,"AMSO-template.xlsx")}
+function xd(v){v=typeof v=="string"?dg(v).trim().replace(/^(\d{4})[\/.](\d{1,2})[\/.](\d{1,2})$/,function(_,y,m,d){return y+"-"+("0"+m).slice(-2)+"-"+("0"+d).slice(-2)}):v;if(v instanceof Date)return fd(new Date(v.getTime()+60000));var s=String(v||"").trim(),m=/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/.exec(s);if(m)return m[3]+"-"+("0"+m[2]).slice(-2)+"-"+("0"+m[1]).slice(-2);return/^\d{4}-\d{2}-\d{2}$/.test(s)?s:""}
 </script>
 </body>
 </html>
