@@ -1,5 +1,5 @@
 // يحفظ ملفات الواجهة فقط؛ البيانات تأتي دائمًا من جوجل مباشرة
-var C="amso-v1",FILES=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png"];
+var C="amso-v2",FILES=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png"];
 self.addEventListener("install",function(e){self.skipWaiting();e.waitUntil(caches.open(C).then(function(c){return c.addAll(FILES)}))});
 self.addEventListener("activate",function(e){e.waitUntil(self.clients.claim())});
 self.addEventListener("fetch",function(e){
